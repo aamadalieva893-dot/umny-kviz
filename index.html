@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Умный квиз</title>
+
+<style>
+:root {
+  --bg:#111722;
+  --panel:#1C293C;
+  --card:#29364B;
+  --blue:#485A78;
+  --white:#F0EEF0;
+  --muted:#AEBACB;
+  --border:#39475C;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  background:radial-gradient(circle at top,#263650,#111722 65%);
+  color:var(--white);
+  font-family:Arial,sans-serif;
+  min-height:100vh;
+}
+.container {
+  max-width:850px;
+  width:92%;
+  margin:auto;
+  padding:25px 0 50px;
+}
+header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:35px;
+}
+.logo {font-size:23px;font-weight:bold}
+.logo span {color:var(--muted)}
+.tag {
+  border:1px solid var(--border);
+  padding:8px 13px;
+  border-radius:30px;
+  color:var(--muted);
+  font-size:11px;
+}
+.screen {display:none}
+.screen.active {display:block}
+.hero {text-align:center;padding:35px 10px}
+.hero-icon {font-size:50px}
+h1 {font-size:clamp(30px,6vw,48px);margin:15px 0}
+.subtitle {color:var(--muted);line-height:1.7}
+.panel {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:24px;
+  margin-bottom:18px;
+}
+label {display:block;margin-bottom:10px;font-weight:bold}
+input[type=text] {
+  width:100%;
+  padding:15px;
+  background:var(--bg);
+  border:1px solid var(--border);
+  color:white;
+  border-radius:12px;
+  outline:none;
+}
+input:focus {border-color:var(--muted)}
+h2 {font-size:20px;margin-top:0}
+.description,.hint {color:var(--muted);font-size:13px}
+.category-grid {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+  margin-top:18px;
+}
+.category {
+  background:var(--card);
+  padding:15px;
+  border-radius:12px;
+  border:1px solid transparent;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.category.selected {border-color:var(--muted);background:#35465F}
+.category input {accent-color:#AEBACB}
+.count-grid {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:10px;
+}
+.count-option {
+  background:var(--card);
+  color:white;
+  border:1px solid transparent;
+  border-radius:12px;
+  padding:15px 5px;
+  cursor:pointer;
+  font-size:22px;
+}
+.count-option small {
+  display:block;
+  font-size:11px;
+  color:var(--muted);
+  margin-top:5px;
+}
+.count-option.selected {background:var(--blue);border-color:white}
+.count-option:disabled {opacity:.3;cursor:not-allowed}
+.button {
+  width:100%;
+  padding:16px;
+  border-radius:12px;
+  border:1px solid #71839F;
+  background:var(--blue);
+  color:white;
+  font-weight:bold;
+  cursor:pointer;
+  margin-top:20px;
+}
+.button:hover {background:#596F91}
+.button:disabled {opacity:.4;cursor:not-allowed}
+.top-info {
+  display:flex;
+  justify-content:space-between;
+  color:var(--muted);
+  margin-bottom:15px;
+}
+.progress {
+  height:8px;
+  background:var(--card);
+  border-radius:20px;
+  overflow:hidden;
+  margin-bottom:25px;
+}
+.progress-bar {
+  height:100%;
+  width:0;
+  background:var(--muted);
+  transition:.3s;
+}
+.question-card {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:20px;
+  padding:25px;
+}
+.question-category {color:var(--muted);font-size:13px}
+.question-text {font-size:23px;line-height:1.5}
+.answers {display:grid;gap:12px}
+.answer {
+  background:var(--card);
+  border:1px solid var(--border);
+  color:white;
+  padding:16px;
+  border-radius:12px;
+  text-align:left;
+  cursor:pointer;
+}
+.answer:hover:not(:disabled) {background:#394B65}
+.answer.correct {background:#456B60}
+.answer.wrong {background:#80515A}
+.answer:disabled {cursor:default}
+.feedback {margin-top:18px;color:var(--muted);line-height:1.5}
+.result {text-align:center;padding:35px 15px}
+.result-icon {font-size:65px}
+.score {font-size:55px;font-weight:bold;margin:20px}
+.result-details {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:10px;
+  margin:25px 0;
+}
+.result-item {background:var(--card);padding:17px 5px;border-radius:12px}
+.result-item strong {display:block;font-size:23px}
+.result-item small {color:var(--muted)}
+.footer {text-align:center;color:#7E8A9E;font-size:12px;margin-top:35px}
+@media(max-width:550px) {
+  .category-grid {grid-template-columns:1fr}
+  .panel {padding:18px}
+  .question-card {padding:18px}
+  .question-text {font-size:20px}
+  .count-grid {gap:6px}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+  <div class="logo">🧠 УМНЫЙ <span>КВИЗ</span></div>
+  <div class="tag">KNOWLEDGE TEST</div>
+</header>
+
+<!-- ГЛАВНАЯ -->
+<section class="screen active" id="home">
+  <div class="hero">
+    <div class="hero-icon">✦</div>
+    <h1>Проверь свои знания</h1>
+    <p class="subtitle">
+      Выбирай категории, отвечай на вопросы
+      и открывай для себя новые знания.
+    </p>
+  </div>
+
+  <div class="panel">
+    <label for="playerName">Как тебя зовут?</label>
+    <input id="playerName" type="text"
+      maxlength="25" placeholder="Введи своё имя...">
+  </div>
+
+  <div class="panel">
+    <h2>Выбери категории</h2>
+    <p class="description">Можно выбрать несколько категорий.</p>
+    <div class="category-grid" id="categories"></div>
+    <p class="hint" id="availableInfo"></p>
+  </div>
+
+  <div class="panel">
+    <h2>Количество вопросов</h2>
+    <p class="description">Выбери количество вопросов для игры.</p>
+
+    <div class="count-grid">
+      <button class="count-option selected" data-count="5">5<small>вопросов</small></button>
+      <button class="count-option" data-count="10">10<small>вопросов</small></button>
+      <button class="count-option" data-count="15">15<small>вопросов</small></button>
+      <button class="count-option" data-count="30">30<small>вопросов</small></button>
+    </div>
+
+    <p class="hint" id="countHint"></p>
+    <button class="button" id="startButton">Начать викторину →</button>
+    <p class="hint" id="errorMessage"></p>
+  </div>
+</section>
+
+<!-- ИГРА -->
+<section class="screen" id="quiz">
+  <div class="top-info">
+    <span id="playerDisplay"></span>
+    <span id="questionNumber"></span>
+  </div>
+
+  <div class="progress">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <div class="question-card">
+    <p class="question-category" id="questionCategory"></p>
+    <h2 class="question-text" id="questionText"></h2>
+    <div class="answers" id="answers"></div>
+    <p class="feedback" id="feedback"></p>
+    <button class="button" id="nextButton" disabled>Ответить</button>
+  </div>
+</section>
+
+<!-- РЕЗУЛЬТАТ -->
+<section class="screen" id="results">
+  <div class="panel result">
+    <div class="result-icon" id="resultIcon">🏆</div>
+    <h1 id="resultTitle">Отлично!</h1>
+    <p class="subtitle" id="resultGreeting"></p>
+    <div class="score" id="scoreText">0%</div>
+    <p id="resultMessage"></p>
+
+    <div class="result-details">
+      <div class="result-item">
+        <strong id="correctCount">0</strong>
+        <small>Правильно</small>
+      </div>
+      <div class="result-item">
+        <strong id="wrongCount">0</strong>
+        <small>Ошибки</small>
+      </div>
+      <div class="result-item">
+        <strong id="totalCount">0</strong>
+        <small>Всего</small>
+      </div>
+    </div>
+
+    <button class="button" id="againButton">Играть ещё раз ↻</button>
+    <button class="button" id="homeButton">На главную</button>
+  </div>
+</section>
+
+<div class="footer">УМНЫЙ КВИЗ · ОБРАЗОВАТЕЛЬНЫЙ ПРОЕКТ</div>
+</div>
+
+<script>
+
+// БАЗА ВОПРОСОВ
+const questions = [
+["IT и технологии","Что означает HTML?",["Язык разметки гипертекста","Язык программирования игр","Операционная система","Графический редактор"],0],
+["IT и технологии","Что такое Python?",["Браузер","Язык программирования","Социальная сеть","Антивирус"],1],
+["IT и технологии","Как называется устройство для ввода текста?",["Монитор","Колонки","Клавиатура","Принтер"],2],
+["IT и технологии","Что такое интернет?",["Игра","Глобальная сеть","Операционная система","Документ"],1],
+["География","Какая самая большая страна по площади?",["Канада","Китай","Россия","США"],2],
+["География","Какой океан самый большой?",["Атлантический","Тихий","Индийский","Северный Ледовитый"],1],
+["География","Столица Франции?",["Рим","Мадрид","Париж","Берлин"],2],
+["География","На каком материке находится Египет?",["Африка","Европа","Австралия","Южная Америка"],0],
+
+["История","В каком году закончилась Вторая мировая война?",["1941","1943","1945","1950"],2],
+["История","Кто был первым человеком в космосе?",["Нил Армстронг","Юрий Гагарин","Алексей Леонов","Герман Титов"],1],
+["История","Где возникли Олимпийские игры?",["Египет","Древняя Греция","Рим","Китай"],1],
+["История","Как назывался древний торговый путь между Востоком и Западом?",["Шёлковый путь","Морской путь","Королевская дорога","Северный путь"],0],
+
+["Биология","Какой орган перекачивает кровь?",["Лёгкие","Печень","Сердце","Желудок"],2],
+["Биология","Как называется процесс создания растениями питательных веществ с помощью света?",["Дыхание","Фотосинтез","Испарение","Опыление"],1],
+["Биология","Сколько ног у паука?",["6","8","10","12"],1],
+["Биология","Какая часть клетки содержит наследственную информацию?",["Ядро","Мембрана","Цитоплазма","Вакуоль"],0],
+
+["Физика","В каких единицах измеряется сила?",["Ватт","Ньютон","Метр","Литр"],1],
+["Физика","Какова приблизительная скорость света в вакууме?",["300 км/с","300 000 км/с","30 км/с","3 000 км/с"],1],
+["Физика","Как называется прибор для измерения температуры?",["Барометр","Термометр","Амперметр","Линейка"],1],
+["Физика","Что притягивает предметы к Земле?",["Магнетизм","Сила тяжести","Трение","Электричество"],1],
+
+["Математика","Сколько будет 12 × 8?",["86","96","108","88"],1],
+["Математика","Сколько градусов в прямом угле?",["45","90","180","360"],1],
+["Математика","Какое число является простым?",["9","15","17","21"],2],
+["Математика","Чему равен квадрат числа 7?",["14","42","49","56"],2],
+
+["Литература","Кто написал «Евгения Онегина»?",["Лермонтов","Пушкин","Толстой","Гоголь"],1],
+["Литература","Кто автор сказки «Конёк-Горбунок»?",["Пётр Ершов","Пушкин","Крылов","Маршак"],0],
+["Литература","Как называется произведение для театральной постановки?",["Роман","Пьеса","Очерк","Эссе"],1],
+["Литература","Кто написал «Войну и мир»?",["Достоевский","Толстой","Чехов","Тургенев"],1],
+
+["Искусство","Как называется искусство создания изображений красками?",["Музыка","Живопись","Архитектура","Театр"],1],
+["Искусство","Кто написал «Мону Лизу»?",["Ван Гог","Пикассо","Леонардо да Винчи","Моне"],2],
+["Искусство","Сколько основных цветов традиционно выделяют в живописи?",["2","3","5","7"],1],
+["Искусство","Как называется искусство проектирования зданий?",["Скульптура","Архитектура","Графика","Дизайн одежды"],1],
+
+["Кино и музыка","Кто руководит съёмками фильма?",["Продюсер","Режиссёр","Оператор","Актёр"],1],
+["Кино и музыка","Сколько струн у классической гитары?",["4","5","6","8"],2],
+["Кино и музыка","Как называется человек, создающий музыку?",["Композитор","Художник","Архитектор","Редактор"],0],
+["Кино и музыка","Как называется текст песни?",["Сценарий","Либретто","Текст песни","Рецензия"],2],
+
+["Общие знания","Сколько дней в високосном году?",["364","365","366","367"],2],
+["Общие знания","Какой язык государственный в Бразилии?",["Испанский","Португальский","Английский","Французский"],1],
+["Общие знания","Как называется наука о звёздах и Вселенной?",["Геология","Астрономия","Биология","Химия"],1],
+["Общие знания","Сколько минут в одном часе?",["30","45","60","100"],2]
+];
+
+const categoryNames = [
+"IT и технологии","География","История","Биология",
+"Физика","Математика","Литература","Искусство",
+"Кино и музыка","Общие знания"
+];
+
+const icons = ["💻","🌍","📜","🧬","🔬","➗","📚","🎨","🎬","🧠"];
+
+let player = "";
+let selectedCount = 5;
+let gameQuestions = [];
+let current = 0;
+let correct = 0;
+let wrong = 0;
+let selectedAnswer = null;
+let answered = false;
+
+// ПЕРЕКЛЮЧЕНИЕ ЭКРАНОВ
+function showScreen(id) {
+document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+// СОЗДАНИЕ КАТЕГОРИЙ
+const categoryBox = document.getElementById("categories");
+
+categoryNames.forEach((name,i) => {
+  const label = document.createElement("label");
+  label.className = "category selected";
+  label.innerHTML = `
+    <input type="checkbox" value="${name}" checked>
+    <span>${icons[i]}</span>
+    <span>${name}</span>
+  `;
+  categoryBox.appendChild(label);
+
+  label.querySelector("input").addEventListener("change",() => {
+    label.classList.toggle("selected",label.querySelector("input").checked);
+    updateAvailability();
+  });
+});
+
+function selectedCategories() {
+  return [...document.querySelectorAll("#categories input:checked")]
+    .map(el => el.value);
+}
+
+function availableQuestions() {
+  return questions.filter(q => selectedCategories().includes(q[0]));
+}
+
+// ПЕРЕМЕШИВАНИЕ
+function shuffle(arr) {
+  const a = [...arr];
+  for(let i=a.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+// КОЛИЧЕСТВО ВОПРОСОВ
+document.querySelectorAll(".count-option").forEach(btn => {
+  btn.addEventListener("click",() => {
+    if(btn.disabled) return;
+    selectedCount=Number(btn.dataset.count);
+    updateAvailability();
+  });
+});
+
+function updateAvailability() {
+  const total=availableQuestions().length;
+
+  document.getElementById("availableInfo").textContent =
+    "Доступно вопросов: "+total;
+
+  document.querySelectorAll(".count-option").forEach(btn => {
+    const n=Number(btn.dataset.count);
+    btn.disabled=n>total;
+    btn.classList.toggle("selected",n===selectedCount);
+  });
+
+  const valid=[5,10,15,30].filter(n=>n<=total);
+
+  if(!valid.includes(selectedCount)) {
+    selectedCount=valid.length ? valid[valid.length-1] : 0;
+  }
+
+  document.querySelectorAll(".count-option").forEach(btn => {
+    btn.classList.toggle("selected",Number(btn.dataset.count)===selectedCount);
+  });
+
+  document.getElementById("countHint").textContent =
+    total<5 ? "Выбери больше категорий." :
+    "Выбрано: "+selectedCount+" вопросов.";
+
+  document.getElementById("startButton").disabled=total<5;
+}
+
+updateAvailability();
+
+// НАЧАЛО ИГРЫ
+document.getElementById("startButton").addEventListener("click",() => {
+  player=document.getElementById("playerName").value.trim();
+
+  if(!player) {
+    document.getElementById("errorMessage").textContent="Введи своё имя!";
+    return;
+  }
+
+  const pool=shuffle(availableQuestions());
+
+  if(pool.length<selectedCount || !selectedCount) {
+    document.getElementById("errorMessage").textContent="Недостаточно вопросов!";
+    return;
+  }
+
+  gameQuestions=pool.slice(0,selectedCount);
+  current=0;
+  correct=0;
+  wrong=0;
+
+  document.getElementById("playerDisplay").textContent="Игрок: "+player;
+  showScreen("quiz");
+  renderQuestion();
+});
+
+// ПОКАЗ ВОПРОСА
+function renderQuestion() {
+  answered=false;
+  selectedAnswer=null;
+
+  const q=gameQuestions[current];
+
+  document.getElementById("questionNumber").textContent=
+    `Вопрос ${current+1} из ${gameQuestions.length}`;
+
+  document.getElementById("progressBar").style.width=
+    (current/gameQuestions.length*100)+"%";
+
+  document.getElementById("questionCategory").textContent="✦ "+q[0];
+  document.getElementById("questionText").textContent=q[1];
+  document.getElementById("feedback").textContent="";
+
+  const box=document.getElementById("answers");
+  box.innerHTML="";
+
+  q[2].forEach((answer,i) => {
+    const btn=document.createElement("button");
+    btn.className="answer";
+    btn.textContent=answer;
+
+    btn.addEventListener("click",() => {
+      if(answered) return;
+      selectedAnswer=i;
+
+      document.querySelectorAll(".answer").forEach(b => b.style.borderColor="");
+      btn.style.borderColor="#F0EEF0";
+      document.getElementById("nextButton").disabled=false;
+    });
+
+    box.appendChild(btn);
+  });
+
+  const next=document.getElementById("nextButton");
+next.disabled=true;
+  next.textContent="Ответить";
+}
+
+// ПРОВЕРКА ОТВЕТА
+document.getElementById("nextButton").addEventListener("click",() => {
+  const q=gameQuestions[current];
+
+  if(!answered) {
+    if(selectedAnswer===null) return;
+
+    answered=true;
+
+    document.querySelectorAll(".answer").forEach((btn,i) => {
+      btn.disabled=true;
+      if(i===q[3]) btn.classList.add("correct");
+      if(i===selectedAnswer && i!==q[3]) btn.classList.add("wrong");
+    });
+
+    if(selectedAnswer===q[3]) {
+      correct++;
+      document.getElementById("feedback").textContent="✓ Правильно!";
+    } else {
+      wrong++;
+      document.getElementById("feedback").textContent=
+        "✕ Правильный ответ: "+q[2][q[3]];
+    }
+
+    document.getElementById("progressBar").style.width=
+      ((current+1)/gameQuestions.length*100)+"%";
+
+    document.getElementById("nextButton").textContent=
+      current===gameQuestions.length-1 ? "Результаты →" : "Следующий вопрос →";
+
+  } else {
+    current++;
+    if(current<gameQuestions.length) renderQuestion();
+    else showResults();
+  }
+});
+
+// РЕЗУЛЬТАТЫ
+function showResults() {
+  const total=gameQuestions.length;
+  const percent=Math.round(correct/total*100);
+
+  document.getElementById("scoreText").textContent=percent+"%";
+  document.getElementById("correctCount").textContent=correct;
+  document.getElementById("wrongCount").textContent=wrong;
+  document.getElementById("totalCount").textContent=total;
+  document.getElementById("resultGreeting").textContent=player+", твой результат:";
+  
+  let title,message,icon;
+
+  if(percent>=90) {
+    title="Превосходно!";
+    message="Ты отлично разбираешься в выбранных темах!";
+    icon="🏆";
+  } else if(percent>=70) {
+    title="Отличный результат!";
+    message="Ты показал(а) очень хорошие знания!";
+    icon="🌟";
+  } else if(percent>=50) {
+    title="Хорошая попытка!";
+    message="Продолжай узнавать новое!";
+    icon="📚";
+  } else {
+    title="Продолжай учиться!";
+    message="Каждая попытка делает тебя сильнее!";
+    icon="💡";
+  }
+
+  document.getElementById("resultTitle").textContent=title;
+  document.getElementById("resultMessage").textContent=message;
+  document.getElementById("resultIcon").textContent=icon;
+
+  showScreen("results");
+}
+
+// ПОВТОР ИГРЫ
+document.getElementById("againButton").addEventListener("click",() => {
+  gameQuestions=shuffle(availableQuestions()).slice(0,selectedCount);
+  if(gameQuestions.length!==selectedCount) {
+    showScreen("home");
+    return;
+  }
+  current=0;
+  correct=0;
+  wrong=0;
+  showScreen("quiz");
+  renderQuestion();
+});
+
+document.getElementById("homeButton").addEventListener("click",() => {
+  showScreen("home");
+});
+
+</script>
+</body>
+</html>
